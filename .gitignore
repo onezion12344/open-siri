@@ -8,3 +8,11 @@ local.properties
 .idea/
 .DS_Store
 app/src/main/assets/bootstrap-*.zip
+
+app/src/main/assets/bootstrap-*.zip.part.*
+app/src/complete/assets/
+*.jks
+*.keystore
+.env
+
+__pycache__/

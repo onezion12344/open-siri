@@ -1,56 +1,39 @@
-#!/usr/bin/env bash
-#
-# Download Termux bootstrap archives into APK assets.
-# Run this before building the APK.
-#
-# Usage:
-#   ./scripts/download-bootstrap.sh [--arch ARCH]
-#
-# ARCH defaults to "aarch64". Other valid values: arm, x86_64, i686
-
-set -euo pipefail
-
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
-ASSETS_DIR="$PROJECT_DIR/app/src/main/assets"
-
-ARCH="${1:-aarch64}"
-
-# Use the latest bootstrap from Termux releases
-BOOTSTRAP_VERSION="bootstrap-2026.02.12-r1+apt.android-7"
-BOOTSTRAP_URL="https://github.com/termux/termux-packages/releases/download/${BOOTSTRAP_VERSION}/bootstrap-${ARCH}.zip"
-
-# Alternative: SourceForge mirror
-MIRROR_URL="https://sourceforge.net/projects/termux-packages.mirror/files/${BOOTSTRAP_VERSION}/bootstrap-${ARCH}.zip/download"
-
-DEST="$ASSETS_DIR/bootstrap-${ARCH}.zip"
-
-mkdir -p "$ASSETS_DIR"
-
-if [ -f "$DEST" ]; then
-    echo "Bootstrap already exists at $DEST"
-    echo "Delete it to re-download."
-    exit 0
+#!/bin/sh
+# Fetch the exact, upstream ARM64 archive used as inert data for preview QA.
+set -eu
+if [ "$#" -ne 0 ]; then
+    printf '%s\n' 'The v1 preview verifies only the pinned ARM64 archive.' >&2
+    exit 2
 fi
 
-echo "Downloading bootstrap-${ARCH}.zip..."
-echo "  URL: $BOOTSTRAP_URL"
+repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+path="$repo/app/src/main/assets/bootstrap-aarch64.zip"
+url='https://github.com/termux/termux-packages/releases/download/bootstrap-2026.02.12-r1%2Bapt.android-7/bootstrap-aarch64.zip'
+sha='ea2aeba8819e517db711f8c32369e89e7c52cee73e07930ff91185e1ab93f4f3'
+digest() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1"
+    else
+        shasum -a 256 "$1"
+    fi | awk '{print $1}'
+}
 
-if curl -fSL --retry 3 -o "$DEST" "$BOOTSTRAP_URL" 2>/dev/null; then
-    echo "Downloaded from GitHub releases."
-elif curl -fSL --retry 3 -L -o "$DEST" "$MIRROR_URL" 2>/dev/null; then
-    echo "Downloaded from SourceForge mirror."
-else
-    echo "ERROR: Failed to download bootstrap archive."
-    echo "You can manually download it and place it at:"
-    echo "  $DEST"
-    echo ""
-    echo "Download from:"
-    echo "  $BOOTSTRAP_URL"
-    echo "  or $MIRROR_URL"
-    rm -f "$DEST"
+mkdir -p "$(dirname -- "$path")"
+if [ -f "$path" ]; then
+    if [ "$(digest "$path")" = "$sha" ]; then
+        printf '%s\n' 'Verified existing ARM64 archive.'
+        exit 0
+    fi
+    printf '%s\n' 'Existing archive checksum mismatch. Move it aside before retrying.' >&2
     exit 1
 fi
 
-SIZE=$(wc -c < "$DEST" | tr -d ' ')
-echo "Bootstrap saved to $DEST ($SIZE bytes)"
+tmp=$(mktemp "${path}.part.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 2 --max-time 150 -o "$tmp" "$url"
+if [ "$(digest "$tmp")" != "$sha" ]; then
+    printf '%s\n' 'Downloaded archive failed SHA-256 check. Nothing was installed or retained.' >&2
+    exit 1
+fi
+mv "$tmp" "$path"
+printf '%s\n' 'Verified ARM64 archive saved as an APK build input.'
