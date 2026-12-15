@@ -8,7 +8,8 @@ The Bootstrap preview is not a live installer. The Complete preview is not the o
 
 ## Package and smoke
 
-- Use the commands in `README.md`. Optional unsigned packaging for inspection: `./gradlew -PopenSiriPreview=true :app:assembleBootstrapRelease :app:assembleCompleteRelease`. These are not distribution releases, even if Gradle labels the build type “release”.
+- Use the commands in `README.md` for the two debug APKs. Both debug variants built locally and passed archive, signature and merged-manifest inspection. Both passed the same four JVM tests.
+- The normal release check `./gradlew -PopenSiriPreview=true :app:assembleBootstrapRelease :app:assembleCompleteRelease` is blocked: AGP release lint rejected the inherited target API 28 (`ExpiredTargetSdkVersion`). No release APK was produced. Do not suppress this gate or treat the debug APKs as distribution builds.
 - On a disposable test device, start each app offline. Both show an edition label; only Complete mentions its missing offline runtime. The integrity button must complete without granting permissions, opening other apps, writing user data or launching a process.
 - Validation is local to the package. It verifies the archive identity, not whether its binaries run, nor whether voice, automation or provider bridges work.
 
